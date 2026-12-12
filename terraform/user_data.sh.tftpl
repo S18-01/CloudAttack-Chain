@@ -1,0 +1,48 @@
+#!/bin/bash
+# Boot script for the HelpBot lab server (Amazon Linux 2023).
+set -euxo pipefail
+
+# Protect free-tier credits: stop the server automatically.
+shutdown -h +${stop_minutes} "Lab auto-stop" || true
+
+dnf install -y python3-pip unzip
+useradd -r -s /sbin/nologin helpbot || true
+mkdir -p /opt/helpbot
+cd /opt/helpbot
+aws s3 cp "s3://${docs_bucket}/app/app.zip" app.zip --region "${region}"
+unzip -o app.zip
+rm -f app.zip
+pip3 install -r requirements.txt
+
+LLM_KEY=""
+if [ -n "${llm_param}" ]; then
+  LLM_KEY=$(aws ssm get-parameter --name "${llm_param}" --with-decryption --query Parameter.Value --output text --region "${region}" || echo "")
+fi
+
+cat > /etc/helpbot.env <<ENV
+SECURE=${secure}
+LLM_API_KEY=$LLM_KEY
+LLM_BASE_URL=${llm_base_url}
+LLM_MODEL=${llm_model}
+ENV
+chmod 600 /etc/helpbot.env
+chown -R helpbot /opt/helpbot
+
+cat > /etc/systemd/system/helpbot.service <<'UNIT'
+[Unit]
+Description=HelpBot lab app
+After=network-online.target
+
+[Service]
+User=helpbot
+WorkingDirectory=/opt/helpbot
+EnvironmentFile=/etc/helpbot.env
+ExecStart=/usr/bin/python3 -m gunicorn -b 0.0.0.0:8080 -w 2 --timeout 90 app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now helpbot

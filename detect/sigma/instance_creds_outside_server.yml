@@ -1,0 +1,31 @@
+title: EC2 instance role credentials used from outside the instance
+id: 5b0f9a52-6a52-4c7e-9a1e-2b6c0b9c4d11
+status: experimental
+description: >
+  The lab server's role session (named after the instance ID, i-...) makes AWS API
+  calls from an IP address that is not the server. This is how stolen instance
+  metadata credentials look in CloudTrail. Tune instance_ip per deployment.
+references:
+  - https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-iam.html
+author: Siddharth Muragundla
+date: 2026-12-10
+tags:
+  - attack.credential_access
+  - attack.t1552.005
+  - attack.privilege_escalation
+  - attack.t1078.004
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  server_role:
+    userIdentity.type: AssumedRole
+    userIdentity.arn|contains: ':assumed-role/breachlab-app-role/i-'
+  from_server:
+    sourceIPAddress: '<instance_public_ip>'
+  aws_service:
+    sourceIPAddress|endswith: '.amazonaws.com'
+  condition: server_role and not from_server and not aws_service
+falsepositives:
+  - The server reaching AWS through a NAT gateway or proxy with a different public IP
+level: high

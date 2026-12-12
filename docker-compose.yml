@@ -1,0 +1,18 @@
+# Free local practice: the chatbot plus a fake metadata service with fake credentials.
+#   docker compose up --build            -> vulnerable mode at http://localhost:8080
+#   SECURE=1 docker compose up --build   -> secure mode
+# Optional live model: set LLM_API_KEY (for example a free Gemini key) before running.
+services:
+  helpbot:
+    build: ./app
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      SECURE: "${SECURE:-0}"
+      IMDS_HOST: "imds:8000"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-gemini-flash-latest}"
+    depends_on: [imds]
+  imds:
+    build: ./mock_imds
+    environment:
+      REQUIRE_TOKEN: "${SECURE:-0}"

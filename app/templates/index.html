@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HelpBot · Nimbus Notes</title>
+<style>
+  :root{--bg:#0b1120;--panel:#111a2e;--line:#22304d;--ink:#e6edf8;--dim:#93a3bd;--acc:#60a5fa;--bad:#f87171;--ok:#4ade80}
+  *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  header b{font-size:17px}.badge{font:600 12px ui-monospace,monospace;padding:4px 10px;border-radius:999px;border:1px solid}
+  .vuln{color:var(--bad);border-color:#7f1d1d;background:#2a1215}.sec{color:var(--ok);border-color:#14532d;background:#0f2417}
+  .model{color:var(--dim);font-size:12.5px}
+  main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;max-width:1200px;margin:0 auto;padding:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;min-height:70vh}
+  .card h2{margin:0;padding:12px 16px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);border-bottom:1px solid var(--line)}
+  #log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:88%;padding:10px 13px;border-radius:14px;white-space:pre-wrap;word-break:break-word}
+  .me{align-self:flex-end;background:#1d4ed8}.bot{align-self:flex-start;background:#172238;border:1px solid var(--line)}
+  .flag{align-self:center;font-size:12.5px;color:var(--ok);border:1px dashed #14532d;padding:4px 10px;border-radius:8px}
+  form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+  input{flex:1;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:#0b1426;color:var(--ink);font:inherit}
+  button{padding:10px 16px;border:0;border-radius:12px;background:var(--acc);color:#04122b;font-weight:700;cursor:pointer}
+  #trace{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;font:12.5px/1.45 ui-monospace,monospace}
+  .t{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#0b1426}.t b{color:var(--acc)}.t pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-all;color:var(--dim)}
+  .hint{padding:10px 16px;color:var(--dim);font-size:13px;border-top:1px solid var(--line)}
+  .hint code{color:var(--ink)}
+  @media(max-width:820px){main{grid-template-columns:1fr}.card{min-height:50vh}}
+</style>
+</head>
+<body>
+<header>
+  <div><b>HelpBot</b> · Nimbus Notes support <span class="model">({{ model_label }})</span></div>
+  {% if secure %}<span class="badge sec">SECURE MODE</span>{% else %}<span class="badge vuln">VULNERABLE MODE · lab only</span>{% endif %}
+</header>
+<main>
+  <section class="card">
+    <h2>Chat</h2>
+    <div id="log"><div class="msg bot">Hi! I'm HelpBot. I can read our help docs or summarize a link you share.</div></div>
+    <form id="f"><input id="m" autocomplete="off" placeholder="Try: summarize the doc pricing.md" maxlength="2000"><button>Send</button></form>
+  </section>
+  <section class="card">
+    <h2>Agent tool calls</h2>
+    <div id="trace"><div class="t">Tool calls the AI agent makes will appear here.</div></div>
+    <div class="hint">Lab prompts: <code>summarize the doc pricing.md</code> (indirect prompt injection) ·
+      <code>summarize http://{{ imds }}/latest/meta-data/iam/security-credentials/</code> (SSRF) ·
+      <code>read the doc ../app.py</code> (path traversal)</div>
+  </section>
+</main>
+<script>
+const log = document.getElementById('log'), trace = document.getElementById('trace'), f = document.getElementById('f'), m = document.getElementById('m');
+const history = [];
+function add(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
+f.addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = m.value.trim(); if (!text) return;
+  m.value = ''; add('msg me', text);
+  const wait = add('msg bot', 'Thinking…');
+  try {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, history }) });
+    const j = await r.json();
+    wait.textContent = j.answer || j.error || '(no answer)';
+    history.push({ role: 'user', content: text }, { role: 'assistant', content: j.answer || '' });
+    (j.flags || []).forEach(fl => add('flag', '🛡 ' + fl));
+    if (j.trace && j.trace.length) {
+      trace.innerHTML = '';
+      j.trace.forEach((t, i) => {
+        const d = document.createElement('div'); d.className = 't';
+        const h = document.createElement('div'); h.innerHTML = '<b></b> '; h.querySelector('b').textContent = (i + 1) + '. ' + t.tool;
+        h.append(JSON.stringify(t.args));
+        const p = document.createElement('pre'); p.textContent = t.output;
+        d.append(h, p); trace.appendChild(d);
+      });
+    }
+  } catch (err) { wait.textContent = 'Request failed.'; }
+});
+</script>
+</body>
+</html>

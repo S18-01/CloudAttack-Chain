@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored.
+my_ip_cidr = "203.0.113.7/32" # your public IP: https://checkip.amazonaws.com, then add /32
+secure     = false            # true = all fixes applied
+
+# Optional: a free Gemini API key from Google AI Studio. Leave empty for the built-in practice agent.
+llm_api_key = ""
+# llm_model = "gemini-flash-latest"
+
+# Optional: $5/month budget alert
+alert_email = ""
