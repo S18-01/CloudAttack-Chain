@@ -1,4 +1,4 @@
-# AI Cloud Breach Lab
+# CloudAttack-Chain
 
 **From one chatbot prompt to a cloud data breach, then detected and fixed.**
 
