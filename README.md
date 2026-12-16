@@ -2,6 +2,10 @@
 
 **From one chatbot prompt to a cloud data breach, then detected and fixed.**
 
+### ▶ [Live interactive demo](https://cloudattack-chain.vercel.app)
+
+Runs in your browser, no install needed.
+
 A deliberately vulnerable AI support chatbot deployed on AWS with Terraform. One attack chain crosses four security areas:
 
 | Stage | Area | What happens | Reference |
