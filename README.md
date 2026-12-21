@@ -28,6 +28,8 @@ flowchart LR
   A2 -.CloudTrail.-> F[Detection: creds used outside the server]
 ```
 
+[![CloudAttack-Chain live demo](docs/screenshot.jpg)](https://cloudattack-chain.vercel.app)
+
 ## What each fix does (`secure = true`)
 
 | Attack step | Fix | Where |
